@@ -1,0 +1,1295 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="format-detection" content="telephone=no" />
+  <title>在你眼里，我是什么样的？</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans SC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    html, body {
+      font-family: 'Inter', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background-color: #FAF9F6;
+      color: #1F2937;
+      overflow-x: hidden;
+      width: 100%;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-font-smoothing: antialiased;
+    }
+    /* 微信内置浏览器隐藏多余滚动条并保持顺滑滚动 */
+    * {
+      box-sizing: border-box;
+    }
+    ::-webkit-scrollbar {
+      width: 0px;
+      height: 0px;
+      background: transparent;
+    }
+    /* 触感微交互 */
+    .tap-card {
+      min-height: 46px;
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .tap-card:active {
+      transform: scale(0.96);
+    }
+    /* 底部安全区适配栏 */
+    .fixed-bottom-bar {
+      padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    }
+    .main-bottom-spacer {
+      padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+    }
+    @keyframes slideUpFade {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .animate-enter {
+      animation: slideUpFade 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center selection:bg-amber-200 selection:text-stone-900">
+
+  <!-- 全局轻提示 Toast -->
+  <div id="toast" class="fixed top-14 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-200 transform -translate-y-2 w-[88%] max-w-[360px]">
+    <div class="bg-stone-900/95 backdrop-blur-md text-white text-xs sm:text-sm font-medium px-4 py-3 rounded-2xl shadow-xl flex items-center justify-center gap-2 text-center">
+      <span id="toast-icon" class="shrink-0">✨</span>
+      <span id="toast-msg" class="leading-snug">提示信息</span>
+    </div>
+  </div>
+
+  <!-- 导出文本弹窗（适配微信内无法下载文件，直接长按全选或一键复制） -->
+  <div id="export-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-stone-900/50 backdrop-blur-xs p-0 sm:p-4">
+    <div class="bg-white w-full max-w-[480px] rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 shadow-2xl animate-enter border border-stone-200/80" style="padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <h3 class="text-base font-bold text-stone-900">📋 导出全部印象数据</h3>
+          <p class="text-xs text-stone-500 mt-0.5">微信内可直接复制全文，或长按下方文本框全选</p>
+        </div>
+        <button type="button" onclick="closeExportModal()" class="w-9 h-9 rounded-full bg-stone-100 text-stone-600 flex items-center justify-center text-base active:scale-95">✕</button>
+      </div>
+      <textarea id="export-textarea" readonly rows="9"
+        class="w-full p-3.5 rounded-2xl bg-[#FAF9F6] border border-stone-200 text-xs text-stone-800 font-mono leading-relaxed focus:outline-none resize-none"></textarea>
+      <div class="grid grid-cols-2 gap-2.5 mt-4">
+        <button type="button" onclick="closeExportModal()" class="min-h-[46px] rounded-2xl bg-stone-100 text-stone-700 text-sm font-semibold active:scale-98">
+          关闭
+        </button>
+        <button type="button" onclick="copyExportTextarea()" class="min-h-[46px] rounded-2xl bg-stone-900 text-white text-sm font-semibold shadow-md active:scale-98">
+          一键复制全部
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 移动端单列居中主容器 (max-w-480px) -->
+  <div class="w-full max-w-[480px] min-h-screen flex flex-col bg-[#FAF9F6] relative">
+
+    <!-- 顶部精简导航栏 -->
+    <header class="sticky top-0 z-30 bg-[#FAF9F6]/90 backdrop-blur-md border-b border-stone-200/70 px-4 h-14 flex items-center justify-between">
+      <div class="flex items-center gap-2 cursor-pointer" onclick="switchTab('form')">
+        <span class="w-7 h-7 rounded-xl bg-stone-900 text-amber-200 flex items-center justify-center text-xs font-bold shadow-xs">✦</span>
+        <span class="text-[15px] font-bold tracking-tight text-stone-900">在你眼里，我是什么样的？</span>
+      </div>
+
+      <!-- 收集箱 / 数据看板切换按钮 -->
+      <button type="button" id="btn-toggle-admin" onclick="toggleAdminTab()"
+        class="min-h-[36px] px-3 py-1.5 rounded-full text-xs font-semibold transition-all bg-white text-stone-700 border border-stone-200/90 shadow-2xs active:scale-95 flex items-center gap-1.5">
+        <span id="toggle-admin-icon">📊</span>
+        <span id="toggle-admin-label">收集箱</span>
+        <span id="header-count-badge" class="bg-amber-100 text-amber-900 text-[11px] font-bold px-1.5 py-0.2 rounded-full">0</span>
+      </button>
+    </header>
+
+    <!-- ==================== 视图 A：好友填写表单 ==================== -->
+    <main id="view-form" class="flex-1 px-4 pt-4 main-bottom-spacer space-y-4 animate-enter">
+
+      <!-- 卷首导语卡片 -->
+      <section class="bg-white rounded-3xl p-5 border border-stone-200/80 shadow-[0_2px_12px_rgba(0,0,0,0.025)] relative overflow-hidden">
+        <div class="absolute -right-6 -top-6 w-24 h-24 rounded-full bg-amber-100/60 blur-xl pointer-events-none"></div>
+        <div class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200/70 text-amber-800 text-[11px] font-semibold mb-2.5">
+          <span>🎨 五维意象测试 · 凭第一直觉</span>
+        </div>
+        <h1 class="text-lg font-bold text-stone-900 leading-snug">不用具体的形容词，用 5 个意象来描绘我</h1>
+        <p class="text-xs text-stone-500 mt-1.5 leading-relaxed">
+          请凭第一直觉在每个维度里挑一个最像我的选项，提交后会生成一张你的专属印象签～
+        </p>
+
+        <!-- 填写人称呼 -->
+        <div class="mt-4 pt-3.5 border-t border-stone-100">
+          <label for="input-nickname" class="block text-xs font-semibold text-stone-700 mb-1.5">你的称呼 / 暗号（选填）</label>
+          <input type="text" id="input-nickname" maxlength="20" placeholder="留空则显示为「神秘好友」"
+            class="w-full min-h-[44px] px-3.5 rounded-2xl bg-[#FAF9F6] border border-stone-200 text-sm text-stone-900 placeholder:text-stone-400 focus:outline-none focus:border-stone-800 focus:bg-white transition" />
+        </div>
+      </section>
+
+      <!-- 5 个维度动态渲染区 -->
+      <div id="dimensions-list" class="space-y-4"></div>
+
+      <!-- 一句话补充留言 -->
+      <section class="bg-white rounded-3xl p-5 border border-stone-200/80 shadow-[0_2px_12px_rgba(0,0,0,0.025)]">
+        <div class="flex items-center justify-between mb-1.5">
+          <h2 class="text-sm font-bold text-stone-900">💌 一句话补充 / 为什么这么选？</h2>
+          <span class="text-[11px] text-stone-400 bg-stone-100 px-2 py-0.5 rounded-full">选填</span>
+        </div>
+        <p class="text-xs text-stone-400 mb-3">比如：“表面像冰美式一样高冷，熟了之后其实是烤红薯！”</p>
+        <textarea id="input-note" rows="3" maxlength="200" placeholder="写下你的理由、吐槽，或者任何你想补充的画面感..."
+          class="w-full p-3.5 rounded-2xl bg-[#FAF9F6] border border-stone-200 text-sm text-stone-900 placeholder:text-stone-400 focus:outline-none focus:border-stone-800 focus:bg-white transition resize-none leading-relaxed"></textarea>
+      </section>
+
+      <!-- 底部固定提交栏（适配微信安全区） -->
+      <div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] z-30 bg-white/95 backdrop-blur-md border-t border-stone-200/80 px-4 pt-3 fixed-bottom-bar shadow-[0_-4px_20px_rgba(0,0,0,0.04)]">
+        <div class="flex items-center gap-3">
+          <div class="shrink-0">
+            <div class="text-[11px] text-stone-400">已选进度</div>
+            <div id="footer-progress-text" class="text-sm font-bold text-stone-900">0 / 5 项</div>
+          </div>
+          <button type="button" id="btn-submit" onclick="handleFormSubmit()"
+            class="flex-1 min-h-[48px] px-5 rounded-2xl bg-stone-900 active:bg-stone-800 active:scale-[0.98] text-white text-sm font-bold shadow-md transition-all flex items-center justify-center gap-1.5">
+            <span>✨ 生成专属印象签并提交</span>
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <!-- ==================== 视图 B：提交成功 & 微信长按保存高清海报 ==================== -->
+    <main id="view-postcard" class="hidden flex-1 px-4 pt-4 pb-12 space-y-4 animate-enter">
+      <!-- 顶部成功提示 -->
+      <div class="bg-emerald-50/90 border border-emerald-200/80 rounded-2xl px-4 py-3 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="w-6 h-6 rounded-full bg-emerald-600 text-white text-xs flex items-center justify-center font-bold shrink-0">✓</span>
+          <div>
+            <p class="text-xs font-bold text-emerald-950">印象已成功发送给对方！</p>
+            <p class="text-[11px] text-emerald-700">长按下方图片可直接保存或发送给微信好友</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 高清 Canvas 渲染生成的 <img> 标签（微信长按保存核心） -->
+      <div class="bg-white rounded-3xl p-2.5 border border-stone-200/90 shadow-lg">
+        <div id="postcard-loading" class="py-24 text-center text-xs text-stone-400">正在绘制专属五维印象签...</div>
+        <img id="postcard-image" alt="专属五维印象签" class="hidden w-full h-auto rounded-2xl block select-auto" />
+        <p class="text-center text-[11px] text-stone-400 py-2.5 flex items-center justify-center gap-1.5">
+          <span>👆</span>
+          <span>长按上方图片可「保存到手机」或「发送给朋友」</span>
+        </p>
+      </div>
+
+      <!-- 隐藏的离屏画布 -->
+      <canvas id="postcard-canvas" class="hidden"></canvas>
+
+      <!-- 微信便捷操作按钮组 -->
+      <div class="space-y-2.5 pt-1">
+        <button type="button" onclick="copyFriendResultText()"
+          class="w-full min-h-[48px] px-4 rounded-2xl bg-stone-900 active:bg-stone-800 active:scale-[0.99] text-white text-sm font-bold shadow-md flex items-center justify-center gap-2">
+          <span>📋 复制文字结果发给TA</span>
+        </button>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <button type="button" onclick="switchTab('admin')"
+            class="min-h-[46px] px-3 rounded-2xl bg-amber-100 active:bg-amber-200 text-amber-950 text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5">
+            <span>📊 看看大家怎么选</span>
+          </button>
+          <button type="button" onclick="resetAndRefill()"
+            class="min-h-[46px] px-3 rounded-2xl bg-white active:bg-stone-100 text-stone-700 border border-stone-200 text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5">
+            <span>✍️ 再填一份</span>
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <!-- ==================== 视图 C：收集箱 / 数据看板 (#admin) ==================== -->
+    <main id="view-admin" class="hidden flex-1 px-4 pt-4 pb-12 space-y-4 animate-enter">
+
+      <!-- 看板顶部操作卡 -->
+      <section class="bg-white rounded-3xl p-5 border border-stone-200/80 shadow-[0_2px_12px_rgba(0,0,0,0.025)] space-y-3.5">
+        <div class="flex items-center justify-between">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-base font-bold text-stone-900">印象收集箱 & 数据看板</h2>
+              <span id="admin-total-pill" class="px-2 py-0.5 rounded-full bg-stone-900 text-white text-[11px] font-bold">0 份</span>
+            </div>
+            <p class="text-xs text-stone-500 mt-0.5">实时同步所有好友在微信中提交的印象</p>
+          </div>
+          <button type="button" onclick="switchTab('form')" class="min-h-[36px] px-3 rounded-xl bg-stone-100 text-stone-700 text-xs font-semibold active:scale-95">
+            返回填写
+          </button>
+        </div>
+
+        <!-- 微信转发与数据导出快捷按钮 -->
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button type="button" onclick="copyWeChatInvite()"
+            class="min-h-[44px] px-3 rounded-2xl bg-stone-900 active:bg-stone-800 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-xs">
+            <span>🔗 复制微信邀请文案</span>
+          </button>
+          <button type="button" onclick="openExportModal()"
+            class="min-h-[44px] px-3 rounded-2xl bg-[#FAF9F6] active:bg-stone-100 text-stone-800 border border-stone-200 text-xs font-semibold flex items-center justify-center gap-1.5">
+            <span>📤 导出全部数据</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 空状态引导 -->
+      <section id="admin-empty-state" class="bg-white rounded-3xl p-8 border border-stone-200/80 text-center space-y-3">
+        <div class="w-14 h-14 rounded-2xl bg-amber-50 border border-amber-200/60 text-2xl flex items-center justify-center mx-auto">📭</div>
+        <h3 class="text-base font-bold text-stone-900">收集箱里还没有答卷</h3>
+        <p class="text-xs text-stone-500 leading-relaxed">
+          点击上方「复制微信邀请文案」发到微信群或朋友圈，好友填写后数据会实时出现在这里！
+        </p>
+        <div class="pt-2 flex flex-col gap-2">
+          <button type="button" onclick="seedDemoEntries()"
+            class="w-full min-h-[44px] rounded-2xl bg-amber-100 active:bg-amber-200 text-amber-950 text-xs font-bold transition">
+            🪄 填充示例数据（先预览看板效果）
+          </button>
+          <button type="button" onclick="switchTab('form')"
+            class="w-full min-h-[44px] rounded-2xl bg-stone-100 active:bg-stone-200 text-stone-700 text-xs font-semibold transition">
+            自己先试填一份
+          </button>
+        </div>
+      </section>
+
+      <!-- 有数据时的统计与详情容器 -->
+      <div id="admin-data-container" class="hidden space-y-4">
+
+        <!-- 综合画像（各维度 Top #1） -->
+        <section class="bg-gradient-to-br from-stone-900 via-stone-800 to-stone-900 text-white rounded-3xl p-5 shadow-md">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <p class="text-[10px] uppercase tracking-wider text-amber-300 font-bold">CONSENSUS PROFILE</p>
+              <h3 class="text-base font-bold mt-0.5">大家眼中的我 · 综合画像</h3>
+            </div>
+            <span class="text-xs text-stone-300 bg-white/10 px-2.5 py-1 rounded-full">各维度最高票</span>
+          </div>
+          <div id="consensus-grid" class="grid grid-cols-5 gap-2">
+            <!-- JS 动态渲染 5 个最高票卡片 -->
+          </div>
+        </section>
+
+        <!-- 5 个维度百分比分布条形图 -->
+        <section class="space-y-3" id="dimension-charts-container">
+          <!-- JS 动态渲染 5 个维度分布卡 -->
+        </section>
+
+        <!-- 好友详细答卷与留言墙 -->
+        <section class="space-y-3 pt-1">
+          <div class="flex items-center justify-between px-1">
+            <h3 class="text-sm font-bold text-stone-900">🗂️ 好友答卷与留言明细</h3>
+            <span class="text-[11px] text-stone-400">最新提交在前</span>
+          </div>
+          <div id="friend-entries-list" class="space-y-3">
+            <!-- JS 动态渲染每份答卷 -->
+          </div>
+        </section>
+      </div>
+    </main>
+
+  </div>
+
+  <!-- ==================== 核心脚本：五维交互 + Canvas海报 + Firebase实时同步 ==================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, collection, addDoc, onSnapshot, deleteDoc, doc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // 1. 严格按照指定的五个维度与选项定义
+    const DIMENSIONS = [
+      {
+        key: 'color',
+        title: '维度 1：颜色',
+        shortTitle: '颜色',
+        prompt: '如果我是一种颜色，你觉得我的底色是？',
+        icon: '🎨',
+        type: 'color',
+        options: [
+          { label: '正红', hex: '#E03E3E' },
+          { label: '橘黄', hex: '#F27D26' },
+          { label: '明黄', hex: '#F5C242' },
+          { label: '暖棕', hex: '#8C583A' },
+          { label: '焦糖色', hex: '#C67D3B' },
+          { label: '天蓝', hex: '#4DA6FF' },
+          { label: '深海蓝', hex: '#1D4E89' },
+          { label: '薄荷绿', hex: '#52C49B' },
+          { label: '森林绿', hex: '#2D6A4F' },
+          { label: '薰衣草紫', hex: '#9B7EDE' },
+          { label: '纯白', hex: '#FFFFFF', border: true },
+          { label: '浅灰', hex: '#CBD5E1' },
+          { label: '纯黑', hex: '#1E293B' }
+        ]
+      },
+      {
+        key: 'animal',
+        title: '维度 2：动物',
+        shortTitle: '动物',
+        prompt: '如果我是一种动物，我的性格最像哪一个？',
+        icon: '🐾',
+        type: 'emoji',
+        options: [
+          { label: '猫', emoji: '🐱' },
+          { label: '狗', emoji: '🐶' },
+          { label: '狼', emoji: '🐺' },
+          { label: '狐狸', emoji: '🦊' },
+          { label: '老虎', emoji: '🐯' },
+          { label: '熊', emoji: '🐻' },
+          { label: '鹿', emoji: '🦌' },
+          { label: '兔子', emoji: '🐰' },
+          { label: '树懒', emoji: '🦥' },
+          { label: '水獭', emoji: '🦦' },
+          { label: '老鹰', emoji: '🦅' },
+          { label: '猫头鹰', emoji: '🦉' },
+          { label: '海豚', emoji: '🐬' },
+          { label: '鲸鱼', emoji: '🐋' },
+          { label: '变色龙', emoji: '🦎' }
+        ]
+      },
+      {
+        key: 'food',
+        title: '维度 3：食物',
+        shortTitle: '食物',
+        prompt: '和我相处的“味道”与回味，最像哪种食物？',
+        icon: '🍽️',
+        type: 'emoji',
+        options: [
+          { label: '白米饭', emoji: '🍚' },
+          { label: '刚出炉的面包', emoji: '🥐' },
+          { label: '烤红薯', emoji: '🍠' },
+          { label: '炸鸡', emoji: '🍗' },
+          { label: '牛排', emoji: '🥩' },
+          { label: '柠檬', emoji: '🍋' },
+          { label: '西瓜', emoji: '🍉' },
+          { label: '辣椒', emoji: '🌶️' },
+          { label: '黑巧克力', emoji: '🍫' },
+          { label: '冰淇淋', emoji: '🍦' },
+          { label: '冰美式', emoji: '🧊' },
+          { label: '热茶', emoji: '🍵' },
+          { label: '气泡水', emoji: '🫧' },
+          { label: '烈酒', emoji: '🥃' }
+        ]
+      },
+      {
+        key: 'season',
+        title: '维度 4：季节',
+        shortTitle: '季节',
+        prompt: '我带给你的整体氛围与节奏，最接近哪个季节？',
+        icon: '⏳',
+        type: 'emoji',
+        options: [
+          { label: '初春', emoji: '🌱', vibe: '生机温和' },
+          { label: '盛夏', emoji: '☀️', vibe: '热烈直接' },
+          { label: '深秋', emoji: '🍂', vibe: '沉稳内敛' },
+          { label: '寒冬', emoji: '❄️', vibe: '冷静独立' }
+        ]
+      },
+      {
+        key: 'terrain',
+        title: '维度 5：地形',
+        shortTitle: '地形',
+        prompt: '如果我是一片自然地貌，走进我的内心像来到？',
+        icon: '🗺️',
+        type: 'emoji',
+        options: [
+          { label: '大海', emoji: '🌊' },
+          { label: '岛屿', emoji: '🏝️' },
+          { label: '湖泊', emoji: '🏞️' },
+          { label: '河流', emoji: '〰️' },
+          { label: '高山', emoji: '⛰️' },
+          { label: '森林', emoji: '🌲' },
+          { label: '草原', emoji: '🌿' },
+          { label: '沙漠', emoji: '🏜️' },
+          { label: '冰川', emoji: '🧊' },
+          { label: '火山', emoji: '🌋' }
+        ]
+      }
+    ];
+
+    // 状态变量
+    let selections = { color: null, animal: null, food: null, season: null, terrain: null };
+    let customActive = { color: false, animal: false, food: false, season: false, terrain: false };
+    let currentTab = 'form';
+    let latestSubmission = null;
+    let submissions = [];
+
+    // Firebase 实例
+    let db = null;
+    let currentUser = null;
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+    // 2. 初始化 Firebase Firestore 云端实时同步
+    async function setupFirebase() {
+      try {
+        if (typeof __firebase_config === 'undefined') {
+          console.warn('未检测到云端配置，当前使用本地内存模式。');
+          return;
+        }
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        db = getFirestore(app);
+
+        // 优先使用 customToken 登录，否则匿名登录
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        currentUser = auth.currentUser;
+
+        onAuthStateChanged(auth, (user) => {
+          currentUser = user;
+          if (user && db) {
+            listenToImpressions();
+          }
+        });
+      } catch (error) {
+        console.error('Firebase 初始化异常:', error);
+      }
+    }
+
+    function listenToImpressions() {
+      if (!db || !currentUser) return;
+      // 遵循严格路径规则，不在查询中使用 orderBy
+      const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'impressions');
+      onSnapshot(
+        colRef,
+        (snapshot) => {
+          const list = [];
+          snapshot.forEach((docSnap) => {
+            list.push({ id: docSnap.id, ...docSnap.data() });
+          });
+          // 内存倒序排序
+          list.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+          submissions = list;
+          renderAdminDashboard();
+        },
+        (err) => {
+          console.error('监听印象数据失败:', err);
+        }
+      );
+    }
+
+    // 3. 渲染五个维度的选择卡片
+    function renderDimensionCards() {
+      const container = document.getElementById('dimensions-list');
+      container.innerHTML = DIMENSIONS.map((dim) => {
+        const chosen = selections[dim.key];
+        const isCustom = customActive[dim.key];
+
+        // 季节使用 2 列大卡片展示氛围副标题，其余使用 3 列紧凑移动端网格
+        const gridColsClass = dim.key === 'season' ? 'grid-cols-2' : 'grid-cols-3';
+
+        const optionButtons = dim.options.map((opt) => {
+          const selected = !isCustom && chosen && chosen.label === opt.label;
+          const cardStyle = selected
+            ? 'bg-stone-900 text-white border-stone-900 shadow-sm'
+            : 'bg-[#FAF9F6] active:bg-stone-100 text-stone-800 border-stone-200/85';
+
+          if (dim.type === 'color') {
+            return `
+              <button type="button"
+                onclick="handlePickOption('${dim.key}', '${opt.label}', '${opt.hex}', '', '')"
+                class="tap-card flex items-center gap-2 px-2.5 py-2 rounded-2xl border text-left ${cardStyle}">
+                <span class="w-4 h-4 rounded-full shrink-0 shadow-2xs ${opt.border ? 'border border-stone-300' : ''}" style="background-color:${opt.hex};"></span>
+                <span class="text-xs font-medium truncate">${opt.label}</span>
+              </button>
+            `;
+          }
+
+          if (dim.key === 'season') {
+            return `
+              <button type="button"
+                onclick="handlePickOption('${dim.key}', '${opt.label}', '', '${opt.emoji}', '${opt.vibe}')"
+                class="tap-card flex items-center gap-2.5 px-3 py-2.5 rounded-2xl border text-left ${cardStyle}">
+                <span class="text-xl leading-none shrink-0">${opt.emoji}</span>
+                <div class="min-w-0">
+                  <div class="text-xs font-bold truncate">${opt.label}</div>
+                  <div class="text-[11px] ${selected ? 'text-stone-300' : 'text-stone-400'} truncate">${opt.vibe}</div>
+                </div>
+              </button>
+            `;
+          }
+
+          return `
+            <button type="button"
+              onclick="handlePickOption('${dim.key}', '${opt.label}', '', '${opt.emoji}', '')"
+              class="tap-card flex items-center gap-1.5 px-2.5 py-2 rounded-2xl border text-left ${cardStyle}">
+              <span class="text-base leading-none shrink-0">${opt.emoji}</span>
+              <span class="text-xs font-medium truncate">${opt.label}</span>
+            </button>
+          `;
+        }).join('');
+
+        const customCardStyle = isCustom
+          ? 'bg-stone-900 text-white border-stone-900 shadow-sm'
+          : 'bg-white active:bg-stone-50 text-stone-500 border-dashed border-stone-300';
+
+        return `
+          <section id="section-${dim.key}" class="bg-white rounded-3xl p-5 border border-stone-200/80 shadow-[0_2px_12px_rgba(0,0,0,0.025)] transition-all">
+            <div class="flex items-start justify-between gap-2 mb-3">
+              <div>
+                <h2 class="text-sm font-bold text-stone-900 flex items-center gap-1.5">
+                  <span>${dim.icon}</span>
+                  <span>${dim.title}</span>
+                </h2>
+                <p class="text-xs text-stone-500 mt-0.5">${dim.prompt}</p>
+              </div>
+              ${chosen ? `<span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 shrink-0">已选：${escapeHTML(chosen.label)}</span>` : ''}
+            </div>
+
+            <div class="grid ${gridColsClass} gap-2">
+              ${optionButtons}
+              <button type="button"
+                onclick="handleEnableCustom('${dim.key}')"
+                class="tap-card flex items-center justify-center gap-1 px-2.5 py-2 rounded-2xl border text-xs font-medium ${customCardStyle}">
+                <span>✏️ 自定义</span>
+              </button>
+            </div>
+
+            ${isCustom ? `
+              <div class="mt-3 pt-3 border-t border-stone-100 animate-enter">
+                <input type="text"
+                  id="custom-field-${dim.key}"
+                  maxlength="12"
+                  value="${chosen && chosen.isCustom ? escapeHTML(chosen.label) : ''}"
+                  oninput="handleCustomInput('${dim.key}', this.value)"
+                  placeholder="请输入你心中的${dim.shortTitle}（最多12字）"
+                  class="w-full min-h-[44px] px-3.5 rounded-2xl bg-[#FAF9F6] border border-stone-300 text-sm text-stone-900 focus:outline-none focus:border-stone-900 focus:bg-white" />
+              </div>
+            ` : ''}
+          </section>
+        `;
+      }).join('');
+
+      updateBottomProgress();
+    }
+
+    // 4. 维度选择交互方法
+    window.handlePickOption = function (key, label, hex, emoji, vibe) {
+      customActive[key] = false;
+      selections[key] = {
+        label,
+        hex: hex || '',
+        emoji: emoji || '',
+        vibe: vibe || '',
+        isCustom: false
+      };
+      renderDimensionCards();
+    };
+
+    window.handleEnableCustom = function (key) {
+      customActive[key] = true;
+      const prev = selections[key] && selections[key].isCustom ? selections[key].label : '';
+      selections[key] = prev
+        ? { label: prev, hex: '#78716C', emoji: '✨', vibe: '', isCustom: true }
+        : null;
+      renderDimensionCards();
+      setTimeout(() => {
+        const inputEl = document.getElementById(`custom-field-${key}`);
+        if (inputEl) inputEl.focus();
+      }, 60);
+    };
+
+    window.handleCustomInput = function (key, rawVal) {
+      const val = rawVal.trim();
+      if (val) {
+        selections[key] = {
+          label: val,
+          hex: '#78716C',
+          emoji: '✨',
+          vibe: '',
+          isCustom: true
+        };
+      } else {
+        selections[key] = null;
+      }
+      updateBottomProgress();
+    };
+
+    function updateBottomProgress() {
+      const done = Object.values(selections).filter(Boolean).length;
+      document.getElementById('footer-progress-text').textContent = `${done} / 5 项`;
+    }
+
+    // 5. 提交答卷并生成高清 Canvas 印象签图片
+    window.handleFormSubmit = async function () {
+      for (const dim of DIMENSIONS) {
+        if (!selections[dim.key]) {
+          showToast(`请先选择「${dim.shortTitle}」哦！`, '☝️');
+          const sec = document.getElementById(`section-${dim.key}`);
+          if (sec) {
+            sec.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            sec.classList.add('ring-2', 'ring-amber-400');
+            setTimeout(() => sec.classList.remove('ring-2', 'ring-amber-400'), 1400);
+          }
+          return;
+        }
+      }
+
+      const submitBtn = document.getElementById('btn-submit');
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<span>⏳ 正在生成专属印象签...</span>';
+
+      const nickname = document.getElementById('input-nickname').value.trim() || '神秘好友';
+      const note = document.getElementById('input-note').value.trim();
+      const now = new Date();
+      const timeStr = `${now.getFullYear()}.${String(now.getMonth() + 1).padStart(2, '0')}.${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+      const entryData = {
+        nickname,
+        color: selections.color,
+        animal: selections.animal,
+        food: selections.food,
+        season: selections.season,
+        terrain: selections.terrain,
+        note,
+        timeStr,
+        createdAtMs: Date.now()
+      };
+
+      try {
+        if (db && currentUser) {
+          const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'impressions');
+          await addDoc(colRef, {
+            ...entryData,
+            createdAt: serverTimestamp()
+          });
+        } else {
+          submissions.unshift({ id: 'local-' + Date.now(), ...entryData });
+          renderAdminDashboard();
+        }
+
+        latestSubmission = entryData;
+        switchTab('postcard');
+        await generatePostcardImage(entryData);
+        showToast('已生成专属印象签，长按图片可保存！', '🎉');
+      } catch (err) {
+        console.error('保存失败:', err);
+        showToast('网络开小差了，请再点一次提交', '⚠️');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = '<span>✨ 生成专属印象签并提交</span>';
+      }
+    };
+
+    // 6. HTML5 Canvas 绘制 2x 高清《专属五维印象签》并转为 <img> 供微信长按保存
+    async function generatePostcardImage(entry) {
+      const loadingEl = document.getElementById('postcard-loading');
+      const imgEl = document.getElementById('postcard-image');
+      loadingEl.classList.remove('hidden');
+      imgEl.classList.add('hidden');
+
+      const canvas = document.getElementById('postcard-canvas');
+      const ctx = canvas.getContext('2d');
+
+      // 2x Retina 高清尺寸 (逻辑宽度 750px)
+      const W = 750;
+      const hasNote = Boolean(entry.note && entry.note.trim());
+      const noteLines = hasNote ? wrapCanvasText(ctx, `“${entry.note.trim()}”`, W - 140, 26) : [];
+      const noteBoxHeight = hasNote ? (64 + noteLines.length * 38) : 0;
+      const H = 840 + (hasNote ? noteBoxHeight + 28 : 0);
+
+      canvas.width = W;
+      canvas.height = H;
+
+      // 背景底色 (#FAF9F6)
+      ctx.fillStyle = '#FAF9F6';
+      ctx.fillRect(0, 0, W, H);
+
+      // 顶部氛围柔光圆斑
+      const accentHex = entry.color?.hex || '#1C1917';
+      ctx.save();
+      ctx.globalAlpha = 0.14;
+      ctx.fillStyle = accentHex === '#FFFFFF' ? '#CBD5E1' : accentHex;
+      ctx.beginPath();
+      ctx.arc(W - 90, 90, 180, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // 主卡片白底容器
+      const pad = 36;
+      const cardX = pad;
+      const cardY = pad;
+      const cardW = W - pad * 2;
+      const cardH = H - pad * 2;
+
+      drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 36);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#E7E5E4';
+      ctx.stroke();
+
+      // 顶部主题色条
+      ctx.save();
+      drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 36);
+      ctx.clip();
+      ctx.fillStyle = accentHex === '#FFFFFF' ? '#94A3B8' : accentHex;
+      ctx.fillRect(cardX, cardY, cardW, 14);
+      ctx.restore();
+
+      // 英文小标
+      ctx.fillStyle = '#A8A29E';
+      ctx.font = '600 20px Inter, sans-serif';
+      ctx.fillText('5D IMPRESSION POSTCARD', cardX + 44, cardY + 72);
+
+      // 主标题：{昵称} 眼中的我
+      ctx.fillStyle = '#1C1917';
+      ctx.font = 'bold 40px "PingFang SC", "Noto Sans SC", sans-serif';
+      const titleText = `${entry.nickname} 眼中的我`;
+      ctx.fillText(titleText, cardX + 44, cardY + 128);
+
+      // 标题下方暖色下划线装饰
+      const titleWidth = Math.min(ctx.measureText(titleText).width, cardW - 88);
+      ctx.fillStyle = '#FDE68A';
+      ctx.fillRect(cardX + 44, cardY + 138, titleWidth, 8);
+
+      // 虚线分割线
+      ctx.save();
+      ctx.strokeStyle = '#E7E5E4';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 8]);
+      ctx.beginPath();
+      ctx.moveTo(cardX + 44, cardY + 176);
+      ctx.lineTo(cardX + cardW - 44, cardY + 176);
+      ctx.stroke();
+      ctx.restore();
+
+      // 绘制 5 个维度的精美模块（上排 3 个：颜色、动物、食物；下排 2 个：季节、地形）
+      const rows = [
+        [
+          { title: '颜色 · COLOR', item: entry.color, isColor: true },
+          { title: '动物 · ANIMAL', item: entry.animal },
+          { title: '食物 · FOOD', item: entry.food }
+        ],
+        [
+          { title: '季节 · SEASON', item: entry.season },
+          { title: '地形 · TERRAIN', item: entry.terrain }
+        ]
+      ];
+
+      let currentY = cardY + 206;
+      const innerW = cardW - 88;
+      const gap = 18;
+
+      rows.forEach((rowItems) => {
+        const cols = rowItems.length;
+        const boxW = (innerW - gap * (cols - 1)) / cols;
+        const boxH = 210;
+
+        rowItems.forEach((cell, cIdx) => {
+          const bx = cardX + 44 + cIdx * (boxW + gap);
+          const by = currentY;
+
+          drawRoundedRect(ctx, bx, by, boxW, boxH, 24);
+          ctx.fillStyle = '#FAF9F6';
+          ctx.fill();
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = '#E7E5E4';
+          ctx.stroke();
+
+          // 维度标题
+          ctx.fillStyle = '#78716C';
+          ctx.font = '600 18px "PingFang SC", Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(cell.title, bx + boxW / 2, by + 38);
+
+          // 中间视觉图形（色卡圆点 或 Emoji）
+          if (cell.isColor && cell.item.hex && !cell.item.isCustom) {
+            ctx.beginPath();
+            ctx.arc(bx + boxW / 2, by + 104, 32, 0, Math.PI * 2);
+            ctx.fillStyle = cell.item.hex;
+            ctx.fill();
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = cell.item.hex === '#FFFFFF' ? '#CBD5E1' : '#FFFFFF';
+            ctx.stroke();
+          } else {
+            ctx.font = '56px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+            ctx.fillText(cell.item.emoji || '✦', bx + boxW / 2, by + 124);
+          }
+
+          // 选中词标签
+          ctx.fillStyle = '#1C1917';
+          ctx.font = 'bold 26px "PingFang SC", "Noto Sans SC", sans-serif';
+          ctx.fillText(cell.item.label, bx + boxW / 2, by + 178);
+          ctx.textAlign = 'left';
+        });
+
+        currentY += boxH + gap;
+      });
+
+      // 绘制补充留言框（如果有填写）
+      if (hasNote) {
+        const nbX = cardX + 44;
+        const nbY = currentY + 6;
+        const nbW = innerW;
+
+        drawRoundedRect(ctx, nbX, nbY, nbW, noteBoxHeight, 24);
+        ctx.fillStyle = '#FFFBEB';
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = '#FDE68A';
+        ctx.stroke();
+
+        ctx.fillStyle = '#B45309';
+        ctx.font = 'bold 20px "PingFang SC", sans-serif';
+        ctx.fillText('💬 印象注解', nbX + 26, nbY + 38);
+
+        ctx.fillStyle = '#292524';
+        ctx.font = '26px "PingFang SC", "Noto Sans SC", sans-serif';
+        noteLines.forEach((line, idx) => {
+          ctx.fillText(line, nbX + 26, nbY + 78 + idx * 38);
+        });
+      }
+
+      // 底部落款水印
+      const footerY = cardY + cardH - 36;
+      ctx.fillStyle = '#A8A29E';
+      ctx.font = '20px "PingFang SC", Inter, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('在你眼里，我是什么样的？ · 五维印象签', cardX + 44, footerY);
+
+      ctx.textAlign = 'right';
+      ctx.fillText(entry.timeStr.split(' ')[0], cardX + cardW - 44, footerY);
+      ctx.textAlign = 'left';
+
+      // 导出 PNG 并挂载到 <img>（微信原生支持长按 <img> 保存/转发）
+      const dataUrl = canvas.toDataURL('image/png');
+      imgEl.src = dataUrl;
+      loadingEl.classList.add('hidden');
+      imgEl.classList.remove('hidden');
+    }
+
+    function drawRoundedRect(ctx, x, y, width, height, radius) {
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.lineTo(x + width - radius, y);
+      ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+      ctx.lineTo(x + width, y + height - radius);
+      ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+      ctx.lineTo(x + radius, y + height);
+      ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+      ctx.lineTo(x, y + radius);
+      ctx.quadraticCurveTo(x, y, x + radius, y);
+      ctx.closePath();
+    }
+
+    function wrapCanvasText(ctx, text, maxWidth, fontSize) {
+      ctx.font = `${fontSize}px "PingFang SC", "Noto Sans SC", sans-serif`;
+      const chars = Array.from(text);
+      const lines = [];
+      let currentLine = '';
+      for (let i = 0; i < chars.length; i++) {
+        const testLine = currentLine + chars[i];
+        if (ctx.measureText(testLine).width > maxWidth && currentLine !== '') {
+          lines.push(currentLine);
+          currentLine = chars[i];
+        } else {
+          currentLine = testLine;
+        }
+      }
+      if (currentLine) lines.push(currentLine);
+      return lines.slice(0, 4); // 最多显示 4 行防止溢出
+    }
+
+    // 7. 微信兼容文本复制与分享辅助
+    window.copyFriendResultText = function () {
+      if (!latestSubmission) return;
+      const e = latestSubmission;
+      const msg = [
+        `✨【${e.nickname} 眼中的你 · 五维印象签】`,
+        `🎨 颜色：${e.color.label}`,
+        `🐾 动物：${e.animal.emoji || ''} ${e.animal.label}`,
+        `🍽️ 食物：${e.food.emoji || ''} ${e.food.label}`,
+        `⏳ 季节：${e.season.emoji || ''} ${e.season.label}`,
+        `🗺️ 地形：${e.terrain.emoji || ''} ${e.terrain.label}`,
+        e.note ? `💬 补充：“${e.note}”` : ''
+      ].filter(Boolean).join('\n');
+
+      weChatSafeCopy(msg, '已复制文字结果，去微信粘贴发给TA吧！');
+    };
+
+    window.copyWeChatInvite = function () {
+      const cleanUrl = window.location.href.split('#')[0];
+      const inviteText = `🎨 不用具体的形容词，用「颜色、动物、食物、季节、地形」5个意象来形容我，在你眼里我是什么样的？点开测一测 👉 ${cleanUrl}`;
+      weChatSafeCopy(inviteText, '已复制微信邀请文案与链接，快发给好友吧！');
+    };
+
+    function weChatSafeCopy(text, successMsg) {
+      const el = document.createElement('textarea');
+      el.value = text;
+      el.setAttribute('readonly', '');
+      el.style.position = 'fixed';
+      el.style.top = '-9999px';
+      el.style.left = '-9999px';
+      document.body.appendChild(el);
+      el.focus();
+      el.select();
+      el.setSelectionRange(0, el.value.length);
+      let ok = false;
+      try {
+        ok = document.execCommand('copy');
+      } catch (e) {
+        ok = false;
+      }
+      document.body.removeChild(el);
+
+      if (ok) {
+        showToast(successMsg, '📋');
+      } else {
+        showToast('请长按或手动复制文本', '⚠️');
+      }
+    }
+
+    // 8. 视图切换 & URL Hash (#admin) 支持
+    window.switchTab = function (tabName) {
+      currentTab = tabName;
+      document.getElementById('view-form').classList.add('hidden');
+      document.getElementById('view-postcard').classList.add('hidden');
+      document.getElementById('view-admin').classList.add('hidden');
+
+      const btnAdmin = document.getElementById('btn-toggle-admin');
+      const labelAdmin = document.getElementById('toggle-admin-label');
+      const iconAdmin = document.getElementById('toggle-admin-icon');
+
+      if (tabName === 'admin') {
+        document.getElementById('view-admin').classList.remove('hidden');
+        btnAdmin.className = 'min-h-[36px] px-3 py-1.5 rounded-full text-xs font-semibold transition-all bg-stone-900 text-white shadow-xs active:scale-95 flex items-center gap-1.5';
+        labelAdmin.textContent = '返回填写';
+        iconAdmin.textContent = '✍️';
+        if (window.location.hash !== '#admin') {
+          history.replaceState(null, '', '#admin');
+        }
+      } else {
+        document.getElementById(`view-${tabName}`).classList.remove('hidden');
+        btnAdmin.className = 'min-h-[36px] px-3 py-1.5 rounded-full text-xs font-semibold transition-all bg-white text-stone-700 border border-stone-200/90 shadow-2xs active:scale-95 flex items-center gap-1.5';
+        labelAdmin.textContent = '收集箱';
+        iconAdmin.textContent = '📊';
+        if (window.location.hash === '#admin') {
+          history.replaceState(null, '', window.location.pathname + window.location.search);
+        }
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    window.toggleAdminTab = function () {
+      if (currentTab === 'admin') {
+        switchTab('form');
+      } else {
+        switchTab('admin');
+      }
+    };
+
+    window.resetAndRefill = function () {
+      selections = { color: null, animal: null, food: null, season: null, terrain: null };
+      customActive = { color: false, animal: false, food: false, season: false, terrain: false };
+      document.getElementById('input-nickname').value = '';
+      document.getElementById('input-note').value = '';
+      renderDimensionCards();
+      switchTab('form');
+    };
+
+    // 9. 渲染数据看板 (Dashboard)
+    function renderAdminDashboard() {
+      const total = submissions.length;
+      document.getElementById('header-count-badge').textContent = total;
+      document.getElementById('admin-total-pill').textContent = `${total} 份答卷`;
+
+      const emptyBox = document.getElementById('admin-empty-state');
+      const dataContainer = document.getElementById('admin-data-container');
+
+      if (total === 0) {
+        emptyBox.classList.remove('hidden');
+        dataContainer.classList.add('hidden');
+        return;
+      }
+
+      emptyBox.classList.add('hidden');
+      dataContainer.classList.remove('hidden');
+
+      // 统计各维度频次
+      const freqMap = {};
+      DIMENSIONS.forEach((d) => (freqMap[d.key] = {}));
+
+      submissions.forEach((sub) => {
+        DIMENSIONS.forEach((d) => {
+          const picked = sub[d.key];
+          if (!picked || !picked.label) return;
+          if (!freqMap[d.key][picked.label]) {
+            freqMap[d.key][picked.label] = {
+              label: picked.label,
+              emoji: picked.emoji || '',
+              hex: picked.hex || '',
+              count: 0
+            };
+          }
+          freqMap[d.key][picked.label].count += 1;
+        });
+      });
+
+      // 渲染综合画像 Top #1 网格
+      const consensusGrid = document.getElementById('consensus-grid');
+      consensusGrid.innerHTML = DIMENSIONS.map((d) => {
+        const sorted = Object.values(freqMap[d.key]).sort((a, b) => b.count - a.count);
+        const top = sorted[0];
+        if (!top) return '';
+        const iconHtml = d.type === 'color' && top.hex && !top.emoji
+          ? `<span class="w-5 h-5 rounded-full inline-block border border-white/40" style="background-color:${top.hex};"></span>`
+          : `<span class="text-lg leading-none">${top.emoji || '✦'}</span>`;
+
+        return `
+          <div class="bg-white/10 rounded-2xl p-2 text-center border border-white/10 flex flex-col items-center justify-between">
+            <span class="text-[10px] text-stone-300 mb-1.5">${d.shortTitle}</span>
+            <div class="h-6 flex items-center justify-center">${iconHtml}</div>
+            <span class="text-[11px] font-bold text-white mt-1.5 truncate w-full">${escapeHTML(top.label)}</span>
+            <span class="text-[9px] text-amber-300 mt-0.5">${top.count}票</span>
+          </div>
+        `;
+      }).join('');
+
+      // 渲染 5 个维度百分比进度条卡片
+      const chartsContainer = document.getElementById('dimension-charts-container');
+      chartsContainer.innerHTML = DIMENSIONS.map((d) => {
+        const sorted = Object.values(freqMap[d.key]).sort((a, b) => b.count - a.count);
+        const rowsHtml = sorted.map((item) => {
+          const pct = Math.round((item.count / total) * 100);
+          const badgeHtml = d.type === 'color' && item.hex && !item.emoji
+            ? `<span class="w-3 h-3 rounded-full shrink-0 border border-stone-200" style="background-color:${item.hex};"></span>`
+            : `<span class="text-xs shrink-0">${item.emoji || '✦'}</span>`;
+
+          return `
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs">
+                <div class="flex items-center gap-1.5 font-medium text-stone-800">
+                  ${badgeHtml}
+                  <span>${escapeHTML(item.label)}</span>
+                </div>
+                <span class="text-stone-500 font-mono text-[11px]">${item.count}人 · ${pct}%</span>
+              </div>
+              <div class="w-full h-2 bg-stone-100 rounded-full overflow-hidden">
+                <div class="h-full bg-stone-800 rounded-full transition-all duration-500" style="width:${pct}%"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="bg-white rounded-3xl p-4 sm:p-5 border border-stone-200/80 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
+            <h4 class="text-xs font-bold text-stone-900 mb-3 flex items-center gap-1.5">
+              <span>${d.icon}</span>
+              <span>${d.shortTitle}维度分布</span>
+            </h4>
+            <div class="space-y-2.5">${rowsHtml}</div>
+          </div>
+        `;
+      }).join('');
+
+      // 渲染所有好友详细答卷列表
+      const listEl = document.getElementById('friend-entries-list');
+      listEl.innerHTML = submissions.map((sub) => {
+        const barColor = sub.color?.hex && sub.color.hex !== '#FFFFFF' ? sub.color.hex : '#292524';
+        return `
+          <article class="bg-white rounded-3xl p-4 sm:p-5 border border-stone-200/80 shadow-[0_2px_10px_rgba(0,0,0,0.02)] relative overflow-hidden">
+            <div class="absolute top-0 left-0 bottom-0 w-1.5" style="background-color:${barColor};"></div>
+            <div class="pl-2">
+              <div class="flex items-center justify-between gap-2 mb-2.5">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="text-sm font-bold text-stone-900 truncate">${escapeHTML(sub.nickname || '神秘好友')}</span>
+                  <span class="text-[11px] text-stone-400 font-mono shrink-0">${escapeHTML(sub.timeStr || '')}</span>
+                </div>
+                <button type="button" onclick="removeSingleEntry('${sub.id}')" class="text-[11px] text-stone-400 active:text-rose-600 px-2 py-1">
+                  删除
+                </button>
+              </div>
+
+              <div class="flex flex-wrap gap-1.5">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#FAF9F6] border border-stone-200/70 text-xs font-medium text-stone-800">
+                  <span class="w-2.5 h-2.5 rounded-full border border-stone-300" style="background-color:${sub.color?.hex || '#78716C'};"></span>
+                  ${escapeHTML(sub.color?.label || '')}
+                </span>
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#FAF9F6] border border-stone-200/70 text-xs font-medium text-stone-800">
+                  ${sub.animal?.emoji || ''} ${escapeHTML(sub.animal?.label || '')}
+                </span>
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#FAF9F6] border border-stone-200/70 text-xs font-medium text-stone-800">
+                  ${sub.food?.emoji || ''} ${escapeHTML(sub.food?.label || '')}
+                </span>
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#FAF9F6] border border-stone-200/70 text-xs font-medium text-stone-800">
+                  ${sub.season?.emoji || ''} ${escapeHTML(sub.season?.label || '')}
+                </span>
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#FAF9F6] border border-stone-200/70 text-xs font-medium text-stone-800">
+                  ${sub.terrain?.emoji || ''} ${escapeHTML(sub.terrain?.label || '')}
+                </span>
+              </div>
+
+              ${sub.note ? `
+                <div class="mt-2.5 bg-amber-50/70 border border-amber-200/50 rounded-2xl px-3.5 py-2.5 text-xs text-stone-700 leading-relaxed">
+                  “${escapeHTML(sub.note)}”
+                </div>
+              ` : ''}
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    // 删除记录
+    window.removeSingleEntry = async function (id) {
+      try {
+        if (db && currentUser && !id.startsWith('local-')) {
+          await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'impressions', id));
+        } else {
+          submissions = submissions.filter((s) => s.id !== id);
+          renderAdminDashboard();
+        }
+        showToast('已删除该条记录', '🗑️');
+      } catch (err) {
+        console.error('删除失败:', err);
+        showToast('删除失败，请重试', '⚠️');
+      }
+    };
+
+    // 填充示例数据
+    window.seedDemoEntries = async function () {
+      const demos = [
+        {
+          nickname: '阿泽',
+          color: { label: '焦糖色', hex: '#C67D3B' },
+          animal: { label: '水獭', emoji: '🦦' },
+          food: { label: '刚出炉的面包', emoji: '🥐' },
+          season: { label: '深秋', emoji: '🍂' },
+          terrain: { label: '森林', emoji: '🌲' },
+          note: '平时很安静稳重，熟起来之后特别松弛温暖，跟你待在一起很让人安心。',
+          timeStr: '2026.11.30 14:20',
+          createdAtMs: Date.now() - 3600000 * 3
+        },
+        {
+          nickname: '林小鹿',
+          color: { label: '天蓝', hex: '#4DA6FF' },
+          animal: { label: '猫', emoji: '🐱' },
+          food: { label: '冰美式', emoji: '🧊' },
+          season: { label: '初春', emoji: '🌱' },
+          terrain: { label: '岛屿', emoji: '🏝️' },
+          note: '第一眼感觉清醒独立，相处久了发现内心世界超级丰富！',
+          timeStr: '2026.11.30 15:45',
+          createdAtMs: Date.now() - 3600000 * 1.5
+        },
+        {
+          nickname: '老周',
+          color: { label: '橘黄', hex: '#F27D26' },
+          animal: { label: '狗', emoji: '🐶' },
+          food: { label: '气泡水', emoji: '🫧' },
+          season: { label: '盛夏', emoji: '☀️' },
+          terrain: { label: '草原', emoji: '🌿' },
+          note: '关键时刻永远很靠谱、很有活力，像夏天的气泡水一样清爽直接。',
+          timeStr: '2026.11.30 16:50',
+          createdAtMs: Date.now() - 600000
+        }
+      ];
+
+      try {
+        if (db && currentUser) {
+          const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'impressions');
+          for (const d of demos) {
+            await addDoc(colRef, { ...d, createdAt: serverTimestamp() });
+          }
+        } else {
+          demos.forEach((d, idx) => {
+            submissions.unshift({ id: 'local-demo-' + Date.now() + idx, ...d });
+          });
+          renderAdminDashboard();
+        }
+        showToast('已填充 3 份示例印象数据！', '🪄');
+      } catch (err) {
+        console.error('填充示例失败:', err);
+      }
+    };
+
+    // 10. 导出全部数据弹窗（微信友好纯文本/CSV 格式）
+    window.openExportModal = function () {
+      if (submissions.length === 0) {
+        showToast('暂无数据可导出', '📭');
+        return;
+      }
+      const header = '称呼,颜色,动物,食物,季节,地形,时间,补充留言';
+      const rows = submissions.map((s) => {
+        const cleanNote = (s.note || '').replace(/[\r\n,]/g, ' ');
+        return `${s.nickname || '神秘好友'},${s.color?.label || ''},${s.animal?.label || ''},${s.food?.label || ''},${s.season?.label || ''},${s.terrain?.label || ''},${s.timeStr || ''},${cleanNote}`;
+      });
+      const summaryLines = [
+        `📊【在你眼里，我是什么样的？— 汇总报告（共 ${submissions.length} 份）】`,
+        '',
+        ...submissions.map((s, i) => `${i + 1}. ${s.nickname}：${s.color?.label} / ${s.animal?.label} / ${s.food?.label} / ${s.season?.label} / ${s.terrain?.label}${s.note ? `（“${s.note}”）` : ''}`),
+        '',
+        '--- CSV 表格数据（可直接粘贴进 Excel / 腾讯文档）---',
+        header,
+        ...rows
+      ];
+
+      document.getElementById('export-textarea').value = summaryLines.join('\n');
+      const modal = document.getElementById('export-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    };
+
+    window.closeExportModal = function () {
+      const modal = document.getElementById('export-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    };
+
+    window.copyExportTextarea = function () {
+      const val = document.getElementById('export-textarea').value;
+      weChatSafeCopy(val, '已复制全部汇总与 CSV 数据！');
+    };
+
+    // 工具函数
+    let toastTimeout = null;
+    function showToast(msg, icon = '✨') {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      document.getElementById('toast-icon').textContent = icon;
+      toast.classList.remove('opacity-0', '-translate-y-2');
+      toast.classList.add('opacity-100', 'translate-y-0');
+
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.remove('opacity-100', 'translate-y-0');
+        toast.classList.add('opacity-0', '-translate-y-2');
+      }, 2600);
+    }
+
+    function escapeHTML(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // 启动初始化
+    window.addEventListener('DOMContentLoaded', () => {
+      renderDimensionCards();
+      setupFirebase();
+
+      // 支持通过 #admin 直接打开收集箱
+      if (window.location.hash === '#admin') {
+        switchTab('admin');
+      }
+    });
+  </script>
+</body>
+</html>
